@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>RISC-V Codelab</title>
+  <style>
+    body { font-family: monospace; max-width: 700px; margin: 2rem auto; }
+    textarea { width: 100%; height: 140px; font-family: monospace; font-size: 14px; }
+    #regs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 1rem 0; }
+    #regs span { padding: 2px 6px; background: #eee; }
+    #feedback { font-weight: bold; padding: 8px; }
+    .pass { background: #cfc; }
+    .fail { background: #fcc; }
+    button { padding: 8px 16px; font-family: monospace; }
+  </style>
+</head>
+
+<body>
+  <article>
+    <h1>First Codelab in RISC-V</h1>
+    <p>Put 5 in <code>x5</code>, 7 in <code>x6</code>, and their sum in <code>x7</code>.</p>
+    <p>Instructions you have: <code>addi rd, rs1, imm</code> · <code>add rd, rs1, rs2</code> · <code>sub rd, rs1, rs2</code> · <code>mv rd, rs1</code></p>
+  </article>
+
+  <textarea id="code">addi x5, x0, 5
+addi x6, x0, 7
+add x7, x5, x6</textarea>
+  <br>
+  <button onclick="run()">Run</button>
+
+  <div id="regs"></div>
+  <div id="feedback"></div>
+
+  <script>
+    // 32 registers, Int32Array => every write wraps to 32-bit signed automatically
+    let regs = new Int32Array(32);
+
+    // ABI name -> register number. Build once.
+    const ABI = {
+      zero: 0, ra: 1, sp: 2, gp: 3, tp: 4,
+      t0: 5, t1: 6, t2: 7,
+      s0: 8, fp: 8, s1: 9,
+      a0: 10, a1: 11, a2: 12, a3: 13, a4: 14, a5: 15, a6: 16, a7: 17,
+      s2: 18, s3: 19, s4: 20, s5: 21, s6: 22, s7: 23,
+      s8: 24, s9: 25, s10: 26, s11: 27,
+      t3: 28, t4: 29, t5: 30, t6: 31
+    };
+
+    function reg(name) {
+      // accept "x5" or ABI name "t0"/"a0"/"sp"...
+      if (name in ABI) return ABI[name];
+      if (name[0] === 'x') return parseInt(name.slice(1), 10);
+      throw new Error('unknown register: ' + name);
+    }
+
+    function execute(source) {
+      regs = new Int32Array(32);
+      const lines = source.split('\n');
+      for (let raw of lines) {
+        const line = raw.split('#')[0].trim();      // strip comments
+        if (!line) continue;
+        const [op, ...rest] = line.replace(/,/g, ' ').split(/\s+/);
+        const a = rest.map(t => t.trim());
+        switch (op) {
+          case 'addi': regs[reg(a[0])] = regs[reg(a[1])] + parseInt(a[2], 10); break;
+          case 'add':  regs[reg(a[0])] = regs[reg(a[1])] + regs[reg(a[2])]; break;
+          case 'sub':  regs[reg(a[0])] = regs[reg(a[1])] - regs[reg(a[2])]; break;
+          case 'mv':   regs[reg(a[0])] = regs[reg(a[1])]; break;
+          default: throw new Error('unknown instruction: ' + op);
+        }
+        regs[0] = 0;   // x0 is hardwired to zero
+      }
+    }
+
+    // exercise-specific: what must be true to pass
+    function check() {
+      return regs[7] === 12;
+    }
+
+    function showRegs() {
+      const box = document.getElementById('regs');
+      box.innerHTML = '';
+      for (let i = 0; i < 32; i++) {
+        const s = document.createElement('span');
+        s.textContent = 'x' + i + ' = ' + regs[i];
+        box.appendChild(s);
+      }
+    }
+
+    function run() {
+      const fb = document.getElementById('feedback');
+      try {
+        execute(document.getElementById('code').value);
+      } catch (e) {
+        fb.className = 'fail';
+        fb.textContent = 'Error: ' + e.message;
+        return;
+      }
+      showRegs();
+      if (check()) {
+        fb.className = 'pass';
+        fb.textContent = 'Correct! x7 = 12';
+      } else {
+        fb.className = 'fail';
+        fb.textContent = 'Not yet. x7 = ' + regs[7] + ', want 12';
+      }
+    }
+  </script>
+</body>
+
+</html>
