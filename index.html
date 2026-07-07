@@ -20,9 +20,8 @@
         display: flex;
         flex-direction: column;
     }
-
-
 </style>
+
 <body>
     <div id="screen0" class="arcade-text">
         <div translate="yes">
@@ -39,16 +38,16 @@
         <form>
             <label>
                 username:
-                <input type="text">
+                <input type="text" id="username">
             </label>
             <label>
                 password
-                <input type="password">
+                <input type="password" id="password">
             </label>
+            <button id="continue" type="button">
+                continue
+            </button>
         </form>
-        <button id="continue">
-          continue
-        </button>
     </div>
     
     <script src="button.js"></script>

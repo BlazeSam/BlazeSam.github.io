@@ -9,34 +9,59 @@
     textarea { width: 100%; height: 140px; font-family: monospace; font-size: 14px; }
     #regs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 1rem 0; }
     #regs span { padding: 2px 6px; background: #eee; }
-    #feedback { font-weight: bold; padding: 8px; }
+    #feedback { font-weight: bold; padding: 8px; margin-bottom: 8px; }
     .pass { background: #cfc; }
     .fail { background: #fcc; }
+    #tests div { padding: 2px 6px; }
     button { padding: 8px 16px; font-family: monospace; }
+    select { font-family: monospace; padding: 4px; }
   </style>
 </head>
 
 <body>
-  <article>
-    <h1>First Codelab in RISC-V</h1>
-    <p>Put 5 in <code>x5</code>, 7 in <code>x6</code>, and their sum in <code>x7</code>.</p>
-    <p>Instructions you have: <code>addi rd, rs1, imm</code> · <code>add rd, rs1, rs2</code> · <code>sub rd, rs1, rs2</code> · <code>mv rd, rs1</code></p>
-  </article>
+  <h1>RISC-V Codelab</h1>
+  <label>Exercise: <select id="picker" onchange="load()"></select></label>
 
-  <textarea id="code">addi x5, x0, 5
-addi x6, x0, 7
-add x7, x5, x6</textarea>
+  <article id="prompt"></article>
+  <textarea id="code"></textarea>
   <br>
   <button onclick="run()">Run</button>
 
-  <div id="regs"></div>
   <div id="feedback"></div>
+  <div id="tests"></div>
+  <div id="regs"></div>
 
   <script>
-    // 32 registers, Int32Array => every write wraps to 32-bit signed automatically
+    // ---------- EXERCISES (add one = add an object here) ----------
+    // in:  registers preset BEFORE the code runs (the "inputs")
+    // out: registers checked AFTER the code runs  (the "expected outputs")
+    const EXERCISES = [
+      {
+        id: 'sum-consts',
+        title: 'Sum of constants',
+        prompt: 'Put 5 in <code>x5</code>, 7 in <code>x6</code>, and their sum in <code>x7</code>.',
+        starter: 'addi x5, x0, 5\naddi x6, x0, 7\nadd x7, x5, x6',
+        tests: [
+          { in: {}, out: { x7: 12 } }
+        ]
+      },
+      {
+        id: 'add-fn',
+        title: 'Add two arguments',
+        prompt: 'Arguments arrive in <code>a0</code> and <code>a1</code>. Return their sum in <code>a0</code>.',
+        starter: 'add a0, a0, a1',
+        tests: [
+          { in: { a0: 2,  a1: 3 },  out: { a0: 5 } },
+          { in: { a0: 10, a1: 7 },  out: { a0: 17 } },
+          { in: { a0: -4, a1: 4 },  out: { a0: 0 } },
+          { in: { a0: 0,  a1: 0 },  out: { a0: 0 } }
+        ]
+      }
+    ];
+
+    // ---------- MACHINE ----------
     let regs = new Int32Array(32);
 
-    // ABI name -> register number. Build once.
     const ABI = {
       zero: 0, ra: 1, sp: 2, gp: 3, tp: 4,
       t0: 5, t1: 6, t2: 7,
@@ -48,20 +73,20 @@ add x7, x5, x6</textarea>
     };
 
     function reg(name) {
-      // accept "x5" or ABI name "t0"/"a0"/"sp"...
       if (name in ABI) return ABI[name];
       if (name[0] === 'x') return parseInt(name.slice(1), 10);
       throw new Error('unknown register: ' + name);
     }
 
-    function execute(source) {
+    // run source with regs seeded by `preset` ({a0:2, a1:3})
+    function execute(source, preset) {
       regs = new Int32Array(32);
-      const lines = source.split('\n');
-      for (let raw of lines) {
-        const line = raw.split('#')[0].trim();      // strip comments
+      for (const [name, val] of Object.entries(preset || {})) regs[reg(name)] = val;
+      for (const raw of source.split('\n')) {
+        const line = raw.split('#')[0].trim();
         if (!line) continue;
         const [op, ...rest] = line.replace(/,/g, ' ').split(/\s+/);
-        const a = rest.map(t => t.trim());
+        const a = rest;
         switch (op) {
           case 'addi': regs[reg(a[0])] = regs[reg(a[1])] + parseInt(a[2], 10); break;
           case 'add':  regs[reg(a[0])] = regs[reg(a[1])] + regs[reg(a[2])]; break;
@@ -69,13 +94,64 @@ add x7, x5, x6</textarea>
           case 'mv':   regs[reg(a[0])] = regs[reg(a[1])]; break;
           default: throw new Error('unknown instruction: ' + op);
         }
-        regs[0] = 0;   // x0 is hardwired to zero
+        regs[0] = 0;
       }
     }
 
-    // exercise-specific: what must be true to pass
-    function check() {
-      return regs[7] === 12;
+    // ---------- TEST RUNNER (grades any exercise) ----------
+    function grade(ex, source) {
+      const results = [];
+      for (const t of ex.tests) {
+        execute(source, t.in);
+        const fails = Object.entries(t.out).filter(([r, v]) => regs[reg(r)] !== v);
+        results.push({
+          in: t.in, expect: t.out,
+          got: Object.fromEntries(Object.keys(t.out).map(r => [r, regs[reg(r)]])),
+          pass: fails.length === 0
+        });
+      }
+      return results;
+    }
+
+    // ---------- UI ----------
+    let current = EXERCISES[0];
+
+    function load() {
+      current = EXERCISES.find(e => e.id === document.getElementById('picker').value);
+      document.getElementById('prompt').innerHTML = '<p>' + current.prompt + '</p>';
+      document.getElementById('code').value = current.starter;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('tests').innerHTML = '';
+      document.getElementById('regs').innerHTML = '';
+    }
+
+    function run() {
+      const fb = document.getElementById('feedback');
+      const testBox = document.getElementById('tests');
+      let results;
+      try {
+        results = grade(current, document.getElementById('code').value);
+      } catch (e) {
+        fb.className = 'fail';
+        fb.textContent = 'Error: ' + e.message;
+        testBox.innerHTML = '';
+        return;
+      }
+      testBox.innerHTML = '';
+      results.forEach((r, i) => {
+        const d = document.createElement('div');
+        d.className = r.pass ? 'pass' : 'fail';
+        d.textContent = (r.pass ? 'PASS' : 'FAIL') +
+          '  in=' + JSON.stringify(r.in) +
+          '  expect=' + JSON.stringify(r.expect) +
+          '  got=' + JSON.stringify(r.got);
+        testBox.appendChild(d);
+      });
+      const allPass = results.every(r => r.pass);
+      fb.className = allPass ? 'pass' : 'fail';
+      fb.textContent = allPass ? 'Correct! All tests pass.'
+        : (results.filter(r => r.pass).length + '/' + results.length + ' tests pass.');
+      showRegs();
     }
 
     function showRegs() {
@@ -88,24 +164,14 @@ add x7, x5, x6</textarea>
       }
     }
 
-    function run() {
-      const fb = document.getElementById('feedback');
-      try {
-        execute(document.getElementById('code').value);
-      } catch (e) {
-        fb.className = 'fail';
-        fb.textContent = 'Error: ' + e.message;
-        return;
-      }
-      showRegs();
-      if (check()) {
-        fb.className = 'pass';
-        fb.textContent = 'Correct! x7 = 12';
-      } else {
-        fb.className = 'fail';
-        fb.textContent = 'Not yet. x7 = ' + regs[7] + ', want 12';
-      }
-    }
+    // build picker, load first
+    const picker = document.getElementById('picker');
+    EXERCISES.forEach(e => {
+      const o = document.createElement('option');
+      o.value = e.id; o.textContent = e.title;
+      picker.appendChild(o);
+    });
+    load();
   </script>
 </body>
 
