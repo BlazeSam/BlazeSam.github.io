@@ -40,7 +40,7 @@
         id: 'sum-consts',
         title: 'Sum of constants',
         prompt: 'Put 5 in <code>x5</code>, 7 in <code>x6</code>, and their sum in <code>x7</code>.',
-        starter: 'addi x5, x0, 5\naddi x6, x0, 7\nadd x7, x5, x6',
+        starter: '#use addi instructions and x0 register, Put the final value in register x7',
         tests: [
           { in: {}, out: { x7: 12 } }
         ]
@@ -49,12 +49,25 @@
         id: 'add-fn',
         title: 'Add two arguments',
         prompt: 'Arguments arrive in <code>a0</code> and <code>a1</code>. Return their sum in <code>a0</code>.',
-        starter: 'add a0, a0, a1',
+        starter: "#use add instructions",
         tests: [
           { in: { a0: 2,  a1: 3 },  out: { a0: 5 } },
           { in: { a0: 10, a1: 7 },  out: { a0: 17 } },
           { in: { a0: -4, a1: 4 },  out: { a0: 0 } },
           { in: { a0: 0,  a1: 0 },  out: { a0: 0 } }
+        ]
+      },
+      {
+        id: "add-fn2",
+        title: 'Add three arguments',
+        prompt: "Arguments are in registers <code>a0</code>, <code>a1</code> and <code>a2</code>, return sum in <code>a0</code>",
+        starter: "#use temp registers to store intermediate value",
+        tests: [
+          { in: { a0: 2,  a1: 3, a2: -1 },  out: { a0: 4 } },
+          { in: { a0: 10, a1: 10, a2: 0 },  out: { a0: 20 } },
+          { in: { a0: -4, a1: 4, a2: 8 },  out: { a0: 8 } },
+          { in: { a0: 4, a1: 4, a2: -8 },  out: { a0: 0 } },
+          { in: { a0: 0,  a1: 0, a2: 10 },  out: { a0: 10 } } 
         ]
       }
     ];
